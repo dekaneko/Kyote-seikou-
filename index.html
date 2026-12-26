@@ -103,7 +103,8 @@
             <span class="inline-block w-2 h-2 rounded-full bg-blue-400 shrink-0"></span>
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">共通テスト成功シート</h1>
           </div>
-          <p id="header-school-sub" class="text-[11px] text-slate-400 font-medium truncate">東京科学大（情報理工）志望・新課程理系</p>
+          <p id="header-school-sub" class="text-[11px] text-slate-400 font-medium truncate"></p>
+          <p id="header-updated" class="text-[11px] text-emerald-300 font-bold leading-snug mt-0.5"></p>
         </div>
         <div class="bg-navy-800 border border-slate-700 rounded-xl px-2.5 py-1.5 text-right shrink-0">
           <div class="text-[10px] text-slate-400 leading-none mb-0.5">本番まで</div>
@@ -465,6 +466,7 @@
           <i data-lucide="database" class="w-4 h-4 text-emerald-600"></i> データ管理・バックアップ
         </h2>
         <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-900 leading-relaxed">
+          もう1台へ移すときは「JSONコピー」→ もう1台の「JSONデータ復元」に貼り付けます。貼り付けると新しいほうを判定して表示します。両方のトップ画面の「最終更新」が同じなら、同じデータです。<br>
           旧バージョンのJSONバックアップもそのまま復元できます。iPhoneではSafariとホーム画面アプリの保存領域が別のため、移行時は「JSONコピー」をご利用ください。
         </div>
         <div class="grid grid-cols-2 gap-2">
@@ -478,8 +480,9 @@
             <i data-lucide="upload" class="w-3.5 h-3.5"></i> JSONデータ復元
           </button>
         </div>
+        <button type="button" id="btn-undo-import" data-action="undo-import" class="hidden w-full text-navy-900 bg-slate-100 hover:bg-slate-200 text-xs font-bold py-2.5 px-3 rounded-xl"></button>
         <button type="button" data-action="confirm-reset-all" class="w-full text-rose-600 hover:bg-rose-50 text-xs font-bold py-2.5 rounded-xl border border-rose-200 transition">
-          全データを初期化（初期データに戻す）
+          全データを初期化（空の状態に戻す）
         </button>
       </div>
 
@@ -694,11 +697,12 @@
       <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
         <p class="text-xs text-slate-600">JSONテキストを貼り付けるか、ファイルを選択してください（旧バージョン形式にも対応）。</p>
         <input type="file" id="import-file" data-action="import-file-change" accept=".json,application/json" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-navy-900">
-        <textarea id="import-textarea" rows="5" placeholder='{"settings": ...}' class="sm-compact w-full font-mono bg-slate-50 border border-slate-200 rounded-xl p-2.5"></textarea>
+        <textarea id="import-textarea" data-action="import-text" rows="5" placeholder='{"settings": ...}' class="sm-compact w-full font-mono bg-slate-50 border border-slate-200 rounded-xl p-2.5"></textarea>
+        <div id="import-compare" class="hidden space-y-2.5"></div>
       </div>
       <div class="border-t border-slate-200 p-3 bg-slate-50 flex justify-end gap-2 shrink-0">
         <button type="button" data-action="close-modal" data-val="modal-import" class="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-200/80 rounded-xl">キャンセル</button>
-        <button type="button" data-action="execute-import-json" class="px-4 py-2 text-xs font-bold text-white bg-navy-900 rounded-xl">復元を実行</button>
+        <button type="button" id="btn-import-check" data-action="check-import-json" class="px-4 py-2 text-xs font-bold text-white bg-navy-900 rounded-xl">どちらが新しいか確認</button>
       </div>
     </div>
   </div>
@@ -894,201 +898,32 @@
       const MATERIAL_CHIPS = ['2026本試', '2025本試', 'Z会実践模試', 'パワーマックス', '駿台実践', '駿台パック', '河合パック', '代ゼミ白パック'];
       const AI_DIFFICULTY_OPTIONS = ['指定なし', 'かなりの易化', 'やや易化', '標準', 'やや難化', '難化'];
 
-      // ==================== 初期データ（ユーザー実データJSON完全収録） ====================
+      // ==================== 初期データ（公開されるファイルなので、個人のデータは入れない） ====================
       function getDefaultState() {
         return {
           settings: {
-            schoolName: '東京科学大（情報理工）志望・新課程理系',
+            schoolName: '',
             targetDate: '2027-01-16',
             targetCount: 10,
             cutoffScore: 780,
             socialType: 'pub_eth',
-            determination: '東京科学大学 情報理工学院 合格。足切り780点を確実に突破し、二次につながる圧倒的基礎力を完成させる（確乎不抜）',
+            determination: '',
             showDeterminationBanner: true,
             subjects: [
               { id: 'jpn', name: '国語', max: 200, target: 160 },
-              { id: 'eng_r', name: '英語R', max: 100, target: 95 },
-              { id: 'eng_l', name: '英語L', max: 100, target: 95 },
-              { id: 'math_1a', name: '数学ⅠA', max: 100, target: 90 },
-              { id: 'math_2bc', name: '数学ⅡBC', max: 100, target: 85 },
+              { id: 'eng_r', name: '英語R', max: 100, target: 80 },
+              { id: 'eng_l', name: '英語L', max: 100, target: 80 },
+              { id: 'math_1a', name: '数学ⅠA', max: 100, target: 80 },
+              { id: 'math_2bc', name: '数学ⅡBC', max: 100, target: 80 },
               { id: 'phy', name: '物理', max: 100, target: 80 },
               { id: 'chem', name: '化学', max: 100, target: 80 },
               { id: 'soc', name: '公共・倫理', max: 100, target: 80 },
-              { id: 'info', name: '情報Ⅰ', max: 100, target: 90 }
+              { id: 'info', name: '情報Ⅰ', max: 100, target: 80 }
             ]
           },
-          records: [
-            {
-              id: 'rec_1797133995410',
-              date: '2026-12-13',
-              material: 'パワーマックス第1回',
-              tag: 'パワーマックス',
-              scores: { jpn: null, eng_r: null, eng_l: null, math_1a: 76, math_2bc: 60, phy: 32, chem: 75, soc: null, info: null },
-              memos: {
-                jpn: '', eng_r: '', eng_l: '', soc: '', info: '',
-                math_1a: '・分散は(平均との差の二乗)の平均。・辺の比を求める問題では、相似な三角形を見つけて対応する辺同士で比をとるのと、面積一致から式を立てて連立・図形の発想で時間を食う場合があるが、確率で巻けるので大丈夫',
-                math_2bc: '解答欄を間違えるマークミス、マーク忘れで5点失点。次の大問に進む前、マークチェックをする癖つける。　飛ばした問題の次の問題が一瞬で取れる問題だった。切り上げor捨てる前に、残りで取れそうな問題がないかチェックする。　詰まったらその問題を飛ばして、他の問題で取れそうなの探す。　描いた図では原点を通っている直線の式に定数項をつけてしまったのに違和感に気づけなかった。答えを予想しながら解く！　数列: Rn＝Bn +xn +yとおいて無理やり等差数列にするという解法を習得していなかった。　初めの問題に手こずって数分なくす失態。ちょっと考えて、以後の問題に影響なければ飛ばす！(特に、発想ゲーの図形、ベクトル) 外角の二等分線とは180-その角の二等分。　二等分線のベクトルは、(二等分しているその2辺の単位ベクトルの和)の実数倍で表せる。　ベクトルが明らかに苦手なのでスタンダードやる。　点Rが直線OA上にある＝OAベクトルのみで表せるので、他のベクトルの係数0',
-                phy: '問題を読んで方針を立てるのに時間がかかりすぎるのと、真面目に第一問から解いてしまっている。まずは13分ごとに大問を区切って解くようにする。物理はありえないぐらい解くのが遅いので、日頃から単ジャンの制限時間を意識して解く。どこの文言から方針を見抜くべきかGeminiに聞き、それらを周回してフラッシュカード方式で復習できるアプリを作る。　解きながらぼーっとしてしまう時間があってありえない。今後も朝イチ物化2連続という演習方式を崩さず、頭が働くようにする。　接触している物体同士は1つの導体としてみなすことができる。　グラフが次のページにあったのに自分で速度の式を立てて時間を無駄にした。視野が狭窄していないか意識しながら解く。　原子が出たら当たりなので初めに解く。そのために、まず問題を全て確認する。　凹レンズは焦点距離が負。磁力の問題の演習が足りてない。',
-                chem: '水蒸気の圧力が登場したら、それが飽和蒸気圧を超えていないかを絶対にチェックする。(大体上回っていて一部が水になっている) 一気圧、100℃の飽和蒸気圧は一気圧、というのにも注意。　水の凝固熱は発熱。　ふたまた試験管の利用が適するのは、ある程度大きさのある固体(突起によってせき止められるサイズ)と液体の反応。2で割る計算を間違え失点。「溶けなかった」を「溶けた」と読み間違えて失点。　吸蔵イオンの吸蔵できる個数は、「単位格子の中に収まっているのが合計で何個分か」により数える。　時間配分は割と問題ない感じだが、さして急いで解いたわけでもないのに2ミスなので、もうちょっと焦った上で精度を高く保つよう意識して演習する。'
-              },
-              details: {
-                math_1a: [
-                  { qName: '第1問', topic: '数と式・図形と計量', score: 30, max: 30, time: 19, targetTime: 10, excluded: false },
-                  { qName: '第1問', topic: '2次関数・データの分析', score: 15, max: 30, time: 22, targetTime: 12, excluded: true },
-                  { qName: '第2問', topic: '2次関数・データの分析', score: 15, max: 30, time: 22, targetTime: 11, excluded: false },
-                  { qName: '第2問', topic: 'データの分析（仮説検定含む）', score: null, max: 15, time: null, targetTime: 11, excluded: true },
-                  { qName: '第3問', topic: '図形の性質', score: 11, max: 20, time: 17, targetTime: 13, excluded: false },
-                  { qName: '第4問', topic: '場合の数と確率（期待値含む）', score: 20, max: 20, time: 12, targetTime: 13, excluded: false }
-                ],
-                math_2bc: [
-                  { qName: '第1問(必答)', topic: '三角関数', score: 15, max: 15, time: 14, targetTime: 10, excluded: false },
-                  { qName: '第2問(必答)', topic: '式と証明・高次方程式', score: 12, max: 15, time: 7, targetTime: 10, excluded: false },
-                  { qName: '第3問(必答)', topic: '微分・積分', score: 8, max: 22, time: 15, targetTime: 14, excluded: false },
-                  { qName: '第4問(選択)', topic: '数列', score: 12, max: 16, time: 17, targetTime: 12, excluded: false },
-                  { qName: '第5問(選択)', topic: '統計的な推測', score: null, max: 16, time: null, targetTime: 12, excluded: true },
-                  { qName: '第6問(選択)', topic: 'ベクトル', score: 3, max: 16, time: 15, targetTime: 12, excluded: false },
-                  { qName: '第7問(選択)', topic: '複素数平面・平面上の曲線', score: 10, max: 16, time: 11, targetTime: 12, excluded: false }
-                ],
-                phy: [
-                  { qName: '第1問', topic: '小問集合', score: 7, max: 25, time: 19, targetTime: 15, excluded: false },
-                  { qName: '第2問', topic: '力学', score: 10, max: 25, time: 19, targetTime: 15, excluded: false },
-                  { qName: '第3問', topic: '電磁気', score: 15, max: 25, time: 22, targetTime: 8, excluded: false },
-                  { qName: '第3問B', topic: '波動', score: null, max: 12, time: null, targetTime: 7, excluded: true },
-                  { qName: '第4問', topic: '原子', score: 0, max: 25, time: 0, targetTime: 15, excluded: false },
-                  { qName: '第6問', topic: '小問集合', score: null, max: 15, time: null, targetTime: 10, excluded: true }
-                ],
-                chem: [
-                  { qName: '第1問', topic: '理論化学（物質の構成・状態）', score: 13, max: 20, time: 10, targetTime: 12, excluded: false },
-                  { qName: '第2問', topic: '理論化学（反応・電池・平衡）', score: 20, max: 20, time: 17, targetTime: 12, excluded: false },
-                  { qName: '第3問', topic: '理論・無機融合', score: 10, max: 20, time: 14, targetTime: 12, excluded: false },
-                  { qName: '第4問', topic: '有機化学', score: 16, max: 20, time: 11, targetTime: 12, excluded: false },
-                  { qName: '第5問', topic: '高分子化合物・総合', score: 16, max: 20, time: 12, targetTime: 12, excluded: false }
-                ]
-              },
-              overallMemo: ''
-            },
-            {
-              id: 'rec_1797328661552',
-              date: '2026-12-15',
-              material: 'パワーマックス第2回',
-              tag: 'パワーマックス',
-              scores: { jpn: null, eng_r: null, eng_l: null, math_1a: null, math_2bc: 52, phy: null, chem: null, soc: null, info: null },
-              memos: {
-                jpn: '', eng_r: '', eng_l: '', math_1a: '', phy: '', chem: '', soc: '', info: '',
-                math_2bc: '誘導で与えられた式についてなぜそれが導かれるのかを理解していなかった。　共テでは①式を与える②自分でその手法を適用させるなので、①を解く時に単なる代入ではなくその式の仕組みを考えて解く。　誘導の式と各項を対応させながら考える。　nの値が決まっているときは、代入して式を書くほうが未知数感が消えて解きやすい。　2つの変数が出てきたなら2本式を建てるのが鉄則　角を二分のπずらすなら、cosがsin'
-              },
-              details: {
-                math_2bc: [
-                  { qName: '第1問(必答)', topic: '指数・対数関数', score: 7, max: 15, time: 12, targetTime: 10, excluded: false },
-                  { qName: '第2問(必答)', topic: '三角関数', score: 3, max: 15, time: 16, targetTime: 10, excluded: false },
-                  { qName: '第3問(必答)', topic: '微分・積分', score: 17, max: 22, time: 15, targetTime: 14, excluded: false },
-                  { qName: '第4問(選択)', topic: '数列', score: 10, max: 16, time: 11, targetTime: 12, excluded: false },
-                  { qName: '第5問(選択)', topic: '統計的な推測', score: null, max: 16, time: null, targetTime: 12, excluded: true },
-                  { qName: '第6問(選択)', topic: 'ベクトル', score: 5, max: 16, time: 11, targetTime: 12, excluded: false },
-                  { qName: '第7問(選択)', topic: '複素数平面・平面上の曲線', score: 10, max: 16, time: 10, targetTime: 12, excluded: false }
-                ]
-              },
-              overallMemo: ''
-            },
-            {
-              id: 'rec_1797408407284',
-              date: '2026-12-16',
-              material: '代ゼミ白パック',
-              tag: '模試',
-              scores: { jpn: 171, eng_r: 94, eng_l: 99, math_1a: 85, math_2bc: 82, phy: 73, chem: 71, soc: 59, info: 73 },
-              memos: {
-                jpn: '', eng_l: '', phy: '', chem: '', soc: '', info: '',
-                eng_r: '物語で、「姉が1年くらい前にそのことについて話していたのを思い出した」という文があり、その文の入っているところを起きた順番としてしまった。　no returnを「後戻りできない」と訳すべきだったが利益がないのか？と思ってしまった',
-                math_1a: '集合の記号を忘れてた。∈は「要素」が属すること、⊂は「集合」が属することを示す記号。　部分集合を求めるときは、空集合φも1個として数える。空集合の個数は「2の要素数乗」で求められる(選ぶ、選ばないの2択を全ての要素で選択するため)  選択肢の式と自分の答えとで符号が異なっていたのに気づかず選んでしまった。「項の符号」までチェックして選ぶようにする。　与えられた条件を使わず解いていると気づいたのにまあいっかとそのまま進んでしまった。わざわざ与えられてる条件は使わないわけないので解法が間違ってるんだという指標だと思う。未使用条件がないかをチェックする癖つける。　4桁割る3桁の割り算を変に概算しようとしてミスってる。筆算は意外と速いので積極的に選択してよい。',
-                math_2bc: '三角関数で、不等式の右辺を変形した後全体の式を書き直すのを端折ったら普通に間違えた。係数かけるの忘れてた。最終的な式だけで良いからちゃんと見やすいところに(回答欄の真下とか)書き直す。　log3.2を用いてという指示なのに手癖でlog2を使って解いてた。実は常用対数表の値はプラマイ0.00005の誤差を含んでおり、今回のように25倍などすると誤差が広がってしまう。そのため、与えられた対数を用いて係数を小さくするよう誘導するという意図がある。　2の25乗が2の5乗の5乗と気づけなかったのが敗因。　多項式の曲線と直線で囲まれる面積は、①共有点のx座標および最高次の係数から「差の関数」を因数定理で導く。②差の関数が3次なら変曲点を、そうでないなら積分区間が0になるよう差の関数を平行移動させ、積分する。　比の順番を与えられたのと別にして答えるミス。解答欄よく見て絶対そんなヘマしない。比の式の直後に値を書くようにする。自分で写し直すから間違える。'
-              },
-              details: {
-                jpn: [
-                  { qName: '第1問', topic: '論理的な文章', score: 45, max: 45, time: null, targetTime: 20, excluded: false },
-                  { qName: '第2問', topic: '文学的な文章', score: 45, max: 45, time: null, targetTime: 18, excluded: false },
-                  { qName: '第3問', topic: '実用的な文章', score: 8, max: 20, time: null, targetTime: 10, excluded: false },
-                  { qName: '第4問', topic: '古文', score: 32, max: 45, time: null, targetTime: 20, excluded: false },
-                  { qName: '第5問', topic: '漢文', score: 41, max: 45, time: null, targetTime: 17, excluded: false }
-                ],
-                eng_r: [
-                  { qName: '第1問', topic: '短文・お知らせ情報検索', score: 6, max: 6, time: null, targetTime: 4, excluded: false },
-                  { qName: '第2問', topic: '日常文書・メール・比較', score: 12, max: 12, time: null, targetTime: 8, excluded: false },
-                  { qName: '第3問', topic: '物語・ブログ・時系列', score: 9, max: 9, time: null, targetTime: 7, excluded: false },
-                  { qName: '第4問', topic: 'エッセイ・推敲・意見整理', score: 12, max: 12, time: null, targetTime: 9, excluded: false },
-                  { qName: '第5問', topic: '実務・複数資料の読み取り', score: 16, max: 16, time: null, targetTime: 12, excluded: false },
-                  { qName: '第6問', topic: '物語文・長文読解', score: 6, max: 12, time: null, targetTime: 10, excluded: false },
-                  { qName: '第7問', topic: '説明文・論説文の読解', score: 16, max: 16, time: null, targetTime: 14, excluded: false },
-                  { qName: '第8問', topic: '複数意見・総合読解', score: 17, max: 17, time: null, targetTime: 16, excluded: false }
-                ],
-                eng_l: [
-                  { qName: '第1問', topic: '発話・イラスト選択[2回]', score: 28, max: 28, time: null, targetTime: 6, excluded: false },
-                  { qName: '第2問', topic: 'イラスト選択[2回]', score: 12, max: 12, time: null, targetTime: 3, excluded: false },
-                  { qName: '第3問', topic: '短い対話[1回]', score: 18, max: 18, time: null, targetTime: 5, excluded: false },
-                  { qName: '第4問', topic: '図表・条件整理[1回]', score: 11, max: 12, time: null, targetTime: 4, excluded: false },
-                  { qName: '第5問', topic: '講義・ワークシート[1回]', score: 16, max: 16, time: null, targetTime: 6, excluded: false },
-                  { qName: '第6問', topic: '対話・複数人の議論[1回]', score: 14, max: 14, time: null, targetTime: 6, excluded: false }
-                ],
-                math_1a: [
-                  { qName: '第1問[1]', topic: '数と式・集合と命題', score: 6, max: 15, time: 8, targetTime: 10, excluded: false },
-                  { qName: '第1問[2]', topic: '図形と計量（三角比）', score: 15, max: 15, time: 8, targetTime: 12, excluded: false },
-                  { qName: '第2問[1]', topic: '2次関数', score: 15, max: 18, time: 11, targetTime: 11, excluded: false },
-                  { qName: '第2問[2]', topic: 'データの分析（仮説検定含む）', score: 10, max: 12, time: 5, targetTime: 11, excluded: false },
-                  { qName: '第3問', topic: '図形の性質', score: 20, max: 20, time: 19, targetTime: 13, excluded: false },
-                  { qName: '第4問', topic: '場合の数と確率（期待値含む）', score: 19, max: 20, time: 17, targetTime: 13, excluded: false }
-                ],
-                math_2bc: [
-                  { qName: '第1問(必答)', topic: '三角関数', score: 12, max: 15, time: 13, targetTime: 10, excluded: false },
-                  { qName: '第2問(必答)', topic: '指数・対数関数', score: 12, max: 15, time: 10, targetTime: 10, excluded: false },
-                  { qName: '第3問(必答)', topic: '微分・積分', score: 19, max: 22, time: 17, targetTime: 14, excluded: false },
-                  { qName: '第4問(選択)', topic: '数列', score: 14, max: 16, time: 13, targetTime: 12, excluded: false },
-                  { qName: '第5問(選択)', topic: '統計的な推測', score: null, max: 16, time: null, targetTime: 12, excluded: true },
-                  { qName: '第6問(選択)', topic: 'ベクトル', score: 13, max: 16, time: 6, targetTime: 12, excluded: false },
-                  { qName: '第7問(選択)', topic: '複素数平面・平面上の曲線', score: 12, max: 16, time: 11, targetTime: 12, excluded: false }
-                ],
-                phy: [
-                  { qName: '第1問', topic: '小問集合', score: 13, max: 25, time: null, targetTime: 15, excluded: false },
-                  { qName: '第2問', topic: '力学', score: 25, max: 25, time: null, targetTime: 15, excluded: false },
-                  { qName: '第3問A', topic: '熱力学', score: 4, max: 12, time: null, targetTime: 8, excluded: false },
-                  { qName: '第3問B', topic: '波動', score: 9, max: 13, time: null, targetTime: 7, excluded: false },
-                  { qName: '第4問', topic: '電磁気', score: 22, max: 25, time: null, targetTime: 15, excluded: false }
-                ],
-                chem: [
-                  { qName: '第1問', topic: '理論化学（物質の構成・状態）', score: 13, max: 20, time: null, targetTime: 12, excluded: false },
-                  { qName: '第2問', topic: '理論化学（反応・電池・平衡）', score: 9, max: 20, time: null, targetTime: 12, excluded: false },
-                  { qName: '第3問', topic: '無機化学', score: 16, max: 20, time: null, targetTime: 12, excluded: false },
-                  { qName: '第4問', topic: '有機化学', score: 13, max: 20, time: null, targetTime: 12, excluded: false },
-                  { qName: '第5問', topic: '高分子化合物・総合', score: 20, max: 20, time: null, targetTime: 12, excluded: false }
-                ],
-                soc: [
-                  { qName: '第1問', topic: '公共・倫理参画', score: 6, max: 12, time: null, targetTime: 8, excluded: false },
-                  { qName: '第2問', topic: '公共・現代社会の課題', score: 13, max: 13, time: null, targetTime: 8, excluded: false },
-                  { qName: '第3問', topic: '源流思想（ギリシャ・宗教）', score: 13, max: 28, time: null, targetTime: 11, excluded: false },
-                  { qName: '第4問', topic: '日本の思想', score: 15, max: 15, time: null, targetTime: 11, excluded: false },
-                  { qName: '第5問', topic: '現代の倫理的課題', score: 6, max: 16, time: null, targetTime: 11, excluded: false },
-                  { qName: '第6問', topic: '現代の倫理的課題', score: 6, max: 16, time: null, targetTime: 11, excluded: false }
-                ],
-                info: [
-                  { qName: '第1問', topic: '小問集合（情報社会・デザイン・セキュリティ）', score: 12, max: 20, time: null, targetTime: 10, excluded: false },
-                  { qName: '第2問', topic: '情報システム・モデル化・ネットワーク', score: 26, max: 30, time: null, targetTime: 18, excluded: false },
-                  { qName: '第3問', topic: 'アルゴリズム・プログラミング', score: 15, max: 25, time: null, targetTime: 17, excluded: false },
-                  { qName: '第4問', topic: 'データの活用・統計分析', score: 20, max: 25, time: null, targetTime: 15, excluded: false }
-                ]
-              },
-              overallMemo: ''
-            }
-          ],
-          weaknesses: [
-            { id: 'w_init_vec', subjectId: 'math_2bc', topic: 'ベクトル', step1: false, step2: false, step3: false },
-            { id: 'w_init_lens', subjectId: 'phy', topic: '凹レンズの公式は焦点距離が負の符号', step1: false, step2: false, step3: false },
-            { id: 'w_init_1', subjectId: 'math_2bc', topic: '数列・時間配分（大問ごとに区切る訓練）', step1: true, step2: false, step3: false }
-          ],
-          checklists: [
-            { id: 'c_1', text: '物理の単ジャン（毎日1単元習得を目指す）', checked: false },
-            { id: 'c_2', text: '演習順序：Z会 → パワーマックス → 駿台 → パック（年内6回分目安）', checked: false },
-            { id: 'c_3', text: '2025・2026新課程本試の過去問を時間を計って演習', checked: false },
-            { id: 'c_4', text: '数学ⅡBC：制限時間を大問数で割り、超過したら必ず次へ進む', checked: false },
-            { id: 'c_5', text: '直前4〜5日は新規問題禁止・解けなかった問題の解き直し特化', checked: false }
-          ],
+          records: [],
+          weaknesses: [],
+          checklists: [],
           memoReviewMeta: {
             overrides: {},
             pinned: {},
@@ -1135,7 +970,8 @@
             records: Array.isArray(parsed.records) ? parsed.records : [],
             weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses : [],
             checklists: Array.isArray(parsed.checklists) ? parsed.checklists : def.checklists,
-            memoReviewMeta: normalizeMemoMeta(parsed)
+            memoReviewMeta: normalizeMemoMeta(parsed),
+            syncMeta: normalizeSyncMeta(parsed.syncMeta)
           };
           if (!merged.settings.socialType) merged.settings.socialType = 'pub_eth';
           if (!merged.settings.schoolName) merged.settings.schoolName = def.settings.schoolName;
@@ -1145,12 +981,272 @@
         }
       }
 
-      function saveState() {
+      function persistState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
         } catch (e) {
           showToast('保存に失敗しました');
+          return false;
         }
+      }
+
+      // 中身が変わったときだけ「最終更新」を進めて保存する
+      function saveState() {
+        let before = null;
+        try { before = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { before = null; }
+        if (!before || contentKey(before) !== contentKey(state)) stampUpdated();
+        const ok = persistState();
+        renderUpdatedLabel();
+        return ok;
+      }
+
+      // ==================== 最終更新・2台の新旧判定 ====================
+      // syncMeta.updatedAt / updatedBy : 最後に中身を変えた日時と端末（画面表示用）
+      // syncMeta.versions : { 端末ID: その端末で最後に変えた時刻 }。
+      //   日時だけでは「両方で別々に変更した」ケースを見抜けないため、端末ごとに持つ。
+      const DEVICE_KEY = STORAGE_KEY + '_device';
+      const PREV_KEY = STORAGE_KEY + '_prev';
+      let pendingImport = null;
+
+      function normalizeSyncMeta(src) {
+        const m = src && typeof src === 'object' ? src : {};
+        const versions = {};
+        Object.entries(m.versions || {}).forEach(([k, v]) => { if (Number.isFinite(v)) versions[k] = v; });
+        return {
+          updatedAt: typeof m.updatedAt === 'string' && !isNaN(Date.parse(m.updatedAt)) ? m.updatedAt : null,
+          updatedBy: typeof m.updatedBy === 'string' ? m.updatedBy.slice(0, 20) : '',
+          versions
+        };
+      }
+      function getSyncMeta() {
+        if (!state.syncMeta) state.syncMeta = normalizeSyncMeta(null);
+        return state.syncMeta;
+      }
+      function getDeviceId() {
+        let id = null;
+        try {
+          id = localStorage.getItem(DEVICE_KEY);
+          if (!id) {
+            id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+            localStorage.setItem(DEVICE_KEY, id);
+          }
+        } catch (e) { id = id || 'unknown'; }
+        return id;
+      }
+      function getDeviceName() {
+        const ua = navigator.userAgent;
+        if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+        if (/iPhone|iPod/.test(ua)) return 'iPhone';
+        if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'スマホ' : 'タブレット';
+        return 'パソコン';
+      }
+      function stampUpdated() {
+        const m = getSyncMeta(), id = getDeviceId();
+        const now = Math.max(Date.now(), (m.versions[id] || 0) + 1);
+        m.versions[id] = now;
+        m.updatedAt = new Date(now).toISOString();
+        m.updatedBy = getDeviceName();
+      }
+      function formatUpdated(meta) {
+        if (!meta || !meta.updatedAt) return '';
+        const d = new Date(meta.updatedAt), z = n => String(n).padStart(2, '0');
+        const y = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()}/`;
+        return `${y}${d.getMonth() + 1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}${meta.updatedBy ? `（${meta.updatedBy}）` : ''}`;
+      }
+      function renderUpdatedLabel() {
+        const el = document.getElementById('header-updated');
+        if (el) el.textContent = '最終更新 ' + (formatUpdated(getSyncMeta()) || '次の変更から表示');
+      }
+
+      // キーの並び順に左右されない比較用文字列（最終更新の情報は含めない）
+      function canonical(v) {
+        if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+        if (v && typeof v === 'object') {
+          return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+        }
+        return JSON.stringify(v === undefined ? null : v);
+      }
+      function contentKey(d) {
+        return canonical([d.settings, d.records, d.weaknesses, d.checklists, normalizeMemoMeta(d)]);
+      }
+
+      function buildBackupJson() {
+        const m = getSyncMeta();
+        if (Object.keys(m.versions).length === 0) {
+          m.versions[getDeviceId()] = Date.now();
+          persistState();
+        }
+        // 先頭に置き、Googleドキュメント上でも新旧が読めるようにする
+        const label = `${formatUpdated(m) || '日時の記録なし'}・記録${state.records.length}件`;
+        const { syncMeta, ...rest } = state;
+        return JSON.stringify({ '最終更新': label, syncMeta, ...rest }, null, 2);
+      }
+
+      function parseBackupJson(raw) {
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (e) {
+          // 前後に見出しなどが一緒に貼られた場合は { から } までを読む
+          parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+        }
+        if (!parsed || !parsed.settings || !Array.isArray(parsed.records)) throw new Error('invalid');
+        const def = getDefaultState();
+        return {
+          settings: { ...def.settings, ...parsed.settings },
+          records: parsed.records,
+          weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses : [],
+          checklists: Array.isArray(parsed.checklists) ? parsed.checklists : def.checklists,
+          memoReviewMeta: normalizeMemoMeta(parsed),
+          syncMeta: normalizeSyncMeta(parsed.syncMeta)
+        };
+      }
+
+      function maxVersions(a, b) {
+        const out = { ...a };
+        Object.entries(b).forEach(([k, v]) => { out[k] = Math.max(out[k] || 0, v); });
+        return out;
+      }
+      // 貼り付けたデータから見た関係: same / newer / older / diverged / unknown
+      function compareWithCurrent(inc) {
+        if (contentKey(inc) === contentKey(state)) return 'same';
+        const a = getSyncMeta().versions, b = inc.syncMeta.versions;
+        // まだ何も入力していない端末には、そのまま取り込んでよい
+        if (!Object.keys(a).length && !state.records.length && !state.weaknesses.length && !state.checklists.length) return 'newer';
+        if (!Object.keys(a).length || !Object.keys(b).length) return 'unknown';
+        const covers = (x, y) => Object.keys(y).every(k => (x[k] || 0) >= y[k]);
+        const incCovers = covers(b, a), curCovers = covers(a, b);
+        if (incCovers && !curCovers) return 'newer';
+        if (curCovers && !incCovers) return 'older';
+        if (!getSyncMeta().updatedAt || !inc.syncMeta.updatedAt) return 'unknown';
+        return 'diverged';
+      }
+
+      function renderImportCompare() {
+        const inc = pendingImport, rel = compareWithCurrent(inc);
+        const box = document.getElementById('import-compare');
+        const curById = new Map(state.records.map(r => [r.id, r]));
+        const incIds = new Set(inc.records.map(r => r.id));
+        const onlyInc = inc.records.filter(r => !curById.has(r.id));
+        const onlyCur = state.records.filter(r => !incIds.has(r.id));
+        const differ = inc.records.filter(r => curById.has(r.id) && canonical(r) !== canonical(curById.get(r.id)));
+        const names = list => list.map(r => escapeHtml(`${r.date || ''} ${r.material || ''}`)).join('、');
+
+        if (rel === 'same') {
+          // 中身が同じなら、最終更新の表示も新しいほうにそろえる
+          const m = getSyncMeta(), n = inc.syncMeta;
+          if (n.updatedAt && (!m.updatedAt || Date.parse(n.updatedAt) > Date.parse(m.updatedAt))) {
+            m.updatedAt = n.updatedAt;
+            m.updatedBy = n.updatedBy;
+          }
+          m.versions = maxVersions(m.versions, n.versions);
+          persistState();
+          renderUpdatedLabel();
+        }
+
+        const verdict = {
+          same: ['bg-emerald-50 border-emerald-200 text-emerald-900', '同じデータです', '取り込む必要はありません。'],
+          newer: ['bg-blue-50 border-blue-200 text-blue-900', '貼り付けたデータのほうが新しいです', '「置き換える」で最新になります。'],
+          older: ['bg-rose-50 border-rose-200 text-rose-900', '貼り付けたデータのほうが古いです', 'この端末が最新なので、取り込まずに閉じてください。'],
+          diverged: ['bg-amber-50 border-amber-300 text-amber-900', '両方の端末で別々に変更されています', '置き換えると片方の変更が消えます。「合わせる」がおすすめです。'],
+          unknown: ['bg-amber-50 border-amber-300 text-amber-900', '日時の記録がなく、新旧を判定できません', '下の違いを見て選んでください。迷ったら「合わせる」が安全です。']
+        }[rel];
+        const col = (title, d) => `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 min-w-0">
+            <div class="text-[11px] font-bold text-slate-500">${title}</div>
+            <div class="text-xs font-extrabold text-navy-900 mt-0.5">${escapeHtml(formatUpdated(d.syncMeta) || '日時の記録なし')}</div>
+            <div class="text-[11px] text-slate-600 mt-0.5">演習記録 ${d.records.length}件</div>
+          </div>`;
+        const diffs = [
+          onlyInc.length ? `<p><b>貼り付けたほうだけにある記録 ${onlyInc.length}件：</b>${names(onlyInc)}</p>` : '',
+          onlyCur.length ? `<p><b>この端末だけにある記録 ${onlyCur.length}件：</b>${names(onlyCur)}</p>` : '',
+          differ.length ? `<p><b>内容が違う記録 ${differ.length}件：</b>${names(differ)}</p>` : ''
+        ].join('') || '<p>演習記録は同じです。設定・弱点・チェックなどに違いがあります。</p>';
+        const main = 'text-white bg-navy-900', sub = 'text-slate-700 bg-slate-100', risky = 'text-rose-600 bg-white border border-rose-200';
+        const btn = (action, cls, label) => `<button type="button" data-action="${action}" class="w-full py-2.5 px-3 text-xs font-bold rounded-xl ${cls}">${label}</button>`;
+        const replaceBtn = cls => btn('import-replace', cls, '貼り付けたデータに置き換える');
+        const mergeBtn = cls => btn('import-merge', cls, '両方のデータを合わせる');
+        const mergeNote = `<p class="text-[11px] text-slate-500 leading-relaxed">「合わせる」は、この端末に無い記録・弱点・チェック項目を足します。${differ.length ? '内容が違う記録と' : ''}設定は、この端末のほうを残します。消した項目は戻ることがあります。</p>`;
+        const buttons = {
+          same: '',
+          newer: replaceBtn(main),
+          older: replaceBtn(risky),
+          diverged: mergeBtn(main) + mergeNote + replaceBtn(risky),
+          unknown: mergeBtn(main) + mergeNote + replaceBtn(sub)
+        }[rel];
+
+        box.innerHTML = `
+          <div class="border rounded-xl p-3 ${verdict[0]}">
+            <div class="text-sm font-extrabold">${verdict[1]}</div>
+            <div class="text-xs mt-0.5 leading-relaxed">${verdict[2]}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">${col('この端末', state)}${col('貼り付けたデータ', inc)}</div>
+          ${rel === 'same' ? '' : `<div class="text-[11px] text-slate-700 leading-relaxed space-y-1">${diffs}</div>`}
+          ${buttons}`;
+        box.classList.remove('hidden');
+        document.getElementById('btn-import-check').classList.add('hidden');
+        box.scrollIntoView({ block: 'nearest' });
+      }
+      function clearImportCompare() {
+        pendingImport = null;
+        document.getElementById('import-compare').classList.add('hidden');
+        document.getElementById('import-compare').innerHTML = '';
+        document.getElementById('btn-import-check').classList.remove('hidden');
+      }
+
+      function mergeStates(cur, inc) {
+        const addMissing = (a, b, same) => [...a, ...b.filter(x => !a.some(y => same(x, y)))];
+        const A = cur.memoReviewMeta, B = inc.memoReviewMeta;
+        return {
+          settings: cur.settings,
+          records: addMissing(cur.records, inc.records, (x, y) => x.id === y.id),
+          weaknesses: addMissing(cur.weaknesses.map(w => {
+            const o = inc.weaknesses.find(x => x.subjectId === w.subjectId && x.topic === w.topic);
+            return o ? { ...w, step1: !!(w.step1 || o.step1), step2: !!(w.step2 || o.step2), step3: !!(w.step3 || o.step3) } : w;
+          }), inc.weaknesses, (x, y) => x.id === y.id || (x.subjectId === y.subjectId && x.topic === y.topic)),
+          checklists: addMissing(cur.checklists, inc.checklists, (x, y) => x.id === y.id || x.text === y.text),
+          memoReviewMeta: {
+            overrides: { ...B.overrides, ...A.overrides },
+            pinned: { ...B.pinned, ...A.pinned },
+            checked: { ...B.checked, ...A.checked },
+            hidden: { ...B.hidden, ...A.hidden }
+          },
+          syncMeta: { ...normalizeSyncMeta(cur.syncMeta), versions: maxVersions(normalizeSyncMeta(cur.syncMeta).versions, inc.syncMeta.versions) }
+        };
+      }
+
+      // 今のデータを控えてから入れ替える。控えか保存に失敗したら何も変えない
+      function swapState(next, stamp) {
+        const before = state;
+        let oldPrev = null;
+        try {
+          oldPrev = localStorage.getItem(PREV_KEY);
+          localStorage.setItem(PREV_KEY, JSON.stringify(before));
+        } catch (e) {
+          showToast('控えを保存できないため中止しました');
+          return false;
+        }
+        state = next;
+        if (stamp) stampUpdated();
+        if (persistState()) return true;
+        state = before;
+        try {
+          if (oldPrev === null) localStorage.removeItem(PREV_KEY);
+          else localStorage.setItem(PREV_KEY, oldPrev);
+        } catch (e) { /* 控えが残るだけなので続行 */ }
+        return false;
+      }
+      function readPrevState() {
+        try {
+          const raw = localStorage.getItem(PREV_KEY);
+          return raw ? parseBackupJson(raw) : null;
+        } catch (e) { return null; }
+      }
+      function renderUndoButton() {
+        const b = document.getElementById('btn-undo-import'), prev = readPrevState();
+        b.classList.toggle('hidden', !prev);
+        if (prev) b.textContent = `入れ替える前のデータに戻す（${formatUpdated(prev.syncMeta) || '日時の記録なし'}・記録${prev.records.length}件）`;
       }
 
       // ==================== 外部CDN安全ラッパー ====================
@@ -1268,7 +1364,8 @@
 
       // ==================== ヘッダー描画 ====================
       function renderHeader() {
-        document.getElementById('header-school-sub').textContent = state.settings.schoolName || '東京科学大（情報理工）志望';
+        renderUpdatedLabel();
+        document.getElementById('header-school-sub').textContent = state.settings.schoolName || '志望校は「目標・設定」で入力';
         document.getElementById('countdown-days').textContent = getDaysRemaining();
 
         const banner = document.getElementById('determination-banner');
@@ -2685,6 +2782,7 @@
           </div>
         `).join('');
         updateSettingsTotalPreview();
+        renderUndoButton();
       }
 
       function updateSettingsTotalPreview() {
@@ -2907,10 +3005,10 @@
             saveSettingsFromForm(true);
             break;
           case 'copy-backup-json':
-            copyTextToClipboard(JSON.stringify(state, null, 2), 'バックアップJSONをコピーしました');
+            copyTextToClipboard(buildBackupJson(), 'バックアップJSONをコピーしました');
             break;
           case 'download-backup-json': {
-            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const blob = new Blob([buildBackupJson()], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -2923,38 +3021,51 @@
           case 'open-import-modal':
             document.getElementById('import-textarea').value = '';
             document.getElementById('import-file').value = '';
+            clearImportCompare();
             openModal('modal-import');
             break;
-          case 'execute-import-json': {
+          case 'check-import-json': {
             const raw = document.getElementById('import-textarea').value.trim();
-            if (!raw) return;
+            if (!raw) {
+              showToast('JSONを貼り付けてください');
+              return;
+            }
             try {
-              const parsed = JSON.parse(raw);
-              if (!parsed.settings || !Array.isArray(parsed.records)) throw new Error('invalid');
-              const def = getDefaultState();
-              state = {
-                settings: { ...def.settings, ...parsed.settings },
-                records: parsed.records,
-                weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses : [],
-                checklists: Array.isArray(parsed.checklists) ? parsed.checklists : def.checklists,
-                memoReviewMeta: normalizeMemoMeta(parsed)
-              };
-              saveState();
-              closeModal('modal-import');
-              renderAll();
-              showToast('データを復元しました');
+              pendingImport = parseBackupJson(raw);
+              renderImportCompare();
             } catch (err) {
+              clearImportCompare();
               showToast('JSONの形式が正しくありません');
             }
             break;
           }
-          case 'confirm-reset-all':
-            showConfirm('全データを初期化', '保存されているデータを初期化し、初期データ状態に戻します。よろしいですか？', () => {
-              localStorage.removeItem(STORAGE_KEY);
-              state = getDefaultState();
-              saveState();
+          case 'import-replace':
+          case 'import-merge': {
+            if (!pendingImport) return;
+            const merge = action === 'import-merge';
+            if (!swapState(merge ? mergeStates(state, pendingImport) : pendingImport, merge)) return;
+            closeModal('modal-import');
+            clearImportCompare();
+            renderAll();
+            showToast(merge ? '合わせました。もう1台にもコピーしてください' : 'データを置き換えました');
+            break;
+          }
+          case 'undo-import': {
+            const prev = readPrevState();
+            if (!prev) return;
+            showConfirm('前のデータに戻す', `${formatUpdated(prev.syncMeta) || '日時の記録なし'}・記録${prev.records.length}件のデータに戻します。今のデータは控えに残ります。`, () => {
+              if (!swapState(prev, false)) return;
               renderAll();
-              showToast('初期データに戻しました');
+              showToast('前のデータに戻しました');
+            });
+            break;
+          }
+          case 'confirm-reset-all':
+            showConfirm('全データを初期化', '保存されているデータを初期化し、空の状態に戻します。よろしいですか？', () => {
+              // 初期化したデータが「最新」に見えないよう、最終更新は付けない
+              if (!swapState(getDefaultState(), false)) return;
+              renderAll();
+              showToast('空の状態に戻しました');
             });
             break;
         }
@@ -3008,7 +3119,7 @@
             const f = el.files && el.files[0];
             if (!f) return;
             const r = new FileReader();
-            r.onload = ev => { document.getElementById('import-textarea').value = ev.target.result; };
+            r.onload = ev => { clearImportCompare(); document.getElementById('import-textarea').value = ev.target.result; };
             r.readAsText(f);
             break;
           }
@@ -3035,7 +3146,9 @@
         if (!el) return;
         const action = el.dataset.action;
 
-        if (action === 'live-score-input') {
+        if (action === 'import-text') {
+          clearImportCompare();
+        } else if (action === 'live-score-input') {
           updateLiveFormCalc();
         } else if (action === 'refresh-ai-prompt') {
           refreshAiPromptText();
