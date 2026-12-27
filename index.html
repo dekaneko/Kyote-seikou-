@@ -1799,7 +1799,7 @@
               <div class="grid grid-cols-3 gap-1.5 items-center">
                 <div class="flex items-center gap-1">
                   <span class="text-[10px] text-slate-500 shrink-0">得点</span>
-                  <input type="number" min="0" max="${q.max}" value="${q.score}" ${q.excluded ? 'disabled' : ''} data-action="q-field" data-sub="${escapeHtml(subId)}" data-idx="${idx}" data-field="score" placeholder="-" class="sm-compact w-full text-right font-extrabold bg-blue-50/50 border border-blue-200 rounded-lg px-1.5 py-1">
+                  <input type="number" min="0" value="${q.score}" ${q.excluded ? 'disabled' : ''} data-action="q-field" data-sub="${escapeHtml(subId)}" data-idx="${idx}" data-field="score" placeholder="-" class="sm-compact w-full text-right font-extrabold bg-blue-50/50 border border-blue-200 rounded-lg px-1.5 py-1">
                 </div>
                 <div class="flex items-center gap-1">
                   <span class="text-[10px] text-slate-500 shrink-0">満点</span>
@@ -1810,9 +1810,22 @@
                   <input type="number" min="0" value="${q.time}" ${q.excluded ? 'disabled' : ''} data-action="q-field" data-sub="${escapeHtml(subId)}" data-idx="${idx}" data-field="time" placeholder="${q.targetTime}" class="sm-compact w-full text-right font-bold bg-amber-50/50 border border-amber-200 rounded-lg px-1.5 py-1">
                 </div>
               </div>
+              <p id="q-over-${escapeHtml(subId)}-${idx}" class="hidden text-[10px] font-bold text-amber-700"></p>
             </div>
           `;
         }).join('');
+        updateOverMaxNotes(subId);
+      }
+
+      // 得点が満点を超えていても保存は止めず、満点を直すよう大問の下で知らせる
+      function updateOverMaxNotes(subId) {
+        (formDetailsDraft[subId] || []).forEach((q, idx) => {
+          const note = document.getElementById(`q-over-${subId}-${idx}`);
+          if (!note) return;
+          const over = !q.excluded && q.score !== '' && q.score !== null && Number(q.score) > Number(q.max);
+          note.textContent = over ? `得点が満点（${q.max}点）を超えています。「満点」を実際の配点に直してください（このままでも保存できます）` : '';
+          note.classList.toggle('hidden', !over);
+        });
       }
 
       function syncSubjectFromDetails(subId, triggerTotal) {
@@ -3874,6 +3887,7 @@
           if (!q) return;
           if (field === 'max') q.max = Number(el.value) || 0;
           else if (field === 'score' || field === 'time') q[field] = el.value;
+          updateOverMaxNotes(subId);
           syncSubjectFromDetails(subId, true);
         }
       });
