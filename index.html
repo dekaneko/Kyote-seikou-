@@ -510,14 +510,36 @@
       </div>
     </section>
 
+
+    <!-- ========== タブ：本番時計 ========== -->
+    <section id="tab-clock" class="tab-panel hidden space-y-3.5">
+      <div id="clock-result"></div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-navy-900 flex items-center gap-1.5">
+            <i data-lucide="clock" class="w-4 h-4 text-blue-600 shrink-0"></i> 本番時計
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">いつ始めても、本番の試験時刻から時計が進みます。残り時間は出ないので、時刻を見て区切る練習ができます。</p>
+        </div>
+        <div>
+          <label for="clock-subject" class="block text-[11px] font-bold text-slate-600 mb-1">科目</label>
+          <select id="clock-subject" data-action="clock-subject" class="sm-compact w-full bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-2 font-bold text-navy-900"></select>
+        </div>
+        <div id="clock-setup" class="space-y-3"></div>
+      </div>
+    </section>
   </main>
 
   <!-- ==================== ボトムナビゲーション ==================== -->
   <nav class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 z-30 bottom-nav-safe">
-    <div class="max-w-4xl mx-auto grid grid-cols-4">
+    <div class="max-w-4xl mx-auto grid grid-cols-5">
       <button type="button" id="nav-sheet" data-action="switch-tab" data-val="sheet" class="nav-btn flex flex-col items-center justify-center py-2 text-blue-600">
         <i data-lucide="table-properties" class="w-5 h-5 mb-0.5"></i>
         <span class="text-[10px] font-bold">シート</span>
+      </button>
+      <button type="button" id="nav-clock" data-action="switch-tab" data-val="clock" class="nav-btn flex flex-col items-center justify-center py-2 text-slate-400">
+        <i data-lucide="clock" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px] font-bold">時計</span>
       </button>
       <button type="button" id="nav-analysis" data-action="switch-tab" data-val="analysis" class="nav-btn flex flex-col items-center justify-center py-2 text-slate-400">
         <i data-lucide="bar-chart-3" class="w-5 h-5 mb-0.5"></i>
@@ -533,6 +555,42 @@
       </button>
     </div>
   </nav>
+
+  <!-- ==================== 本番時計（全画面） ==================== -->
+  <div id="modal-clock" class="fixed inset-0 bg-slate-100 z-50 hidden flex-col">
+    <div class="bg-navy-900 text-white pt-safe pb-3 px-4 flex items-center justify-between gap-3 shrink-0">
+      <div class="min-w-0">
+        <div id="clock-run-subject" class="text-sm font-extrabold truncate"></div>
+        <div id="clock-run-range" class="text-xs text-slate-300"></div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="clock-face-btn" data-action="clock-toggle-face" class="text-xs font-bold bg-navy-800 border border-slate-700 rounded-xl px-3 py-2"></button>
+        <button type="button" data-action="clock-finish" class="text-xs font-bold bg-rose-600 rounded-xl px-3 py-2">終了</button>
+      </div>
+    </div>
+    <div class="flex-1 min-h-0 overflow-y-auto">
+      <div class="max-w-5xl mx-auto p-4 grid gap-4 landscape:grid-cols-2 landscape:items-start" style="padding-bottom:calc(var(--sab) + 1rem)">
+        <div class="flex flex-col items-center">
+          <div id="clock-face"></div>
+          <p id="clock-over" class="hidden mt-2 text-sm font-extrabold text-rose-600"></p>
+        </div>
+        <div class="space-y-3 min-w-0">
+          <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2.5">
+            <div>
+              <div class="text-[11px] font-bold text-slate-500">いま解いている大問</div>
+              <div id="clock-current" class="text-base font-extrabold text-navy-900"></div>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" data-action="clock-undo" id="clock-undo-btn" class="shrink-0 px-3 py-3 text-xs font-bold text-slate-700 bg-slate-100 disabled:opacity-40 rounded-xl">1つ戻す</button>
+              <button type="button" data-action="clock-next" id="clock-next-btn" class="flex-1 min-w-0 py-3 px-3 text-sm font-extrabold text-white bg-blue-600 rounded-xl"></button>
+            </div>
+          </div>
+          <div id="clock-rows" class="space-y-1.5"></div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">順番を変えるときや前の大問に戻るときは、その大問をタップします。時間は大問ごとに合計されます。</p>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== モーダル1：演習記録・編集 ==================== -->
   <div id="modal-record" class="fixed inset-0 bg-navy-950/60 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
@@ -1446,6 +1504,7 @@
 
         if (tabName === 'sheet') renderSheetTab();
         if (tabName === 'analysis') renderAnalysisTab();
+        if (tabName === 'clock') renderClockTab();
         if (tabName === 'plan') renderPlanTab();
         if (tabName === 'settings') renderSettingsTab();
         safeCreateIcons();
@@ -1613,6 +1672,7 @@
 
       // ==================== 演習記録・編集モーダル ====================
       function openRecordModal(editId = null) {
+        clockApplying = false;
         document.getElementById('record-form').reset();
         document.getElementById('rec-id').value = editId || '';
         formDetailsDraft = {};
@@ -1849,6 +1909,11 @@
         }
 
         saveState();
+        if (clockApplying) {
+          clockApplying = false;
+          clockSession = null;
+          saveClockSession();
+        }
         closeModal('modal-record');
         renderAll();
       }
@@ -2924,11 +2989,352 @@
         if (notify) showToast('設定を保存しました');
       }
 
+      // ==================== 本番時計 ====================
+      // 2027年度 共通テストの時間割（start は 0時からの分）。英語Lは音声で進むため対象外
+      const EXAM_SLOTS = {
+        soc: { day: 1, starts: [[640, '1科目受験'], [570, '2科目受験の1科目め']] },
+        jpn: { day: 1, starts: [[780, '']] },
+        eng_r: { day: 1, starts: [[920, '']] },
+        phy: { day: 2, starts: [[570, '1科目め'], [640, '2科目め']] },
+        chem: { day: 2, starts: [[640, '2科目め'], [570, '1科目め']] },
+        math_1a: { day: 2, starts: [[780, '']] },
+        math_2bc: { day: 2, starts: [[900, '']] },
+        info: { day: 2, starts: [[1020, '']] }
+      };
+      // 計測中の時計は端末ごとのもの。2台で受け渡すデータには入れない
+      const CLOCK_KEY = STORAGE_KEY + '_clock';
+      const CLOCK_FACE_KEY = STORAGE_KEY + '_clock_face';
+      const REVIEW = -1;
+      let clockSession = loadClockSession();
+      let clockSubject = '';
+      let clockTimer = null;
+      let clockWakeLock = null;
+      let clockApplying = false;
+
+      const hm = min => `${Math.floor(min / 60)}:${String(Math.floor(min) % 60).padStart(2, '0')}`;
+
+      function loadClockSession() {
+        try {
+          const c = JSON.parse(localStorage.getItem(CLOCK_KEY));
+          return c && Array.isArray(c.rows) && Array.isArray(c.events) && c.events.length && c.t0 ? c : null;
+        } catch (e) { return null; }
+      }
+      function saveClockSession() {
+        try {
+          if (clockSession) localStorage.setItem(CLOCK_KEY, JSON.stringify(clockSession));
+          else localStorage.removeItem(CLOCK_KEY);
+        } catch (e) { showToast('時計の記録を保存できませんでした'); }
+      }
+
+      function clockPlanKey(subId) { return subId === 'soc' ? `soc_${state.settings.socialType || 'pub_eth'}` : subId; }
+      // 保存済みの区切り（順番・分・解くか）に、大問の情報を合わせる
+      function getClockPlan(subId) {
+        const preset = getPresetForSubject(subId);
+        const saved = (state.settings.clockPlans || {})[clockPlanKey(subId)] || {};
+        const base = preset.questions.map(q => ({
+          qName: q.qName, topic: q.topic, max: q.max, targetTime: q.targetTime,
+          selectable: !!q.selectable, min: q.targetTime, on: !q.defaultExcluded
+        }));
+        const rows = [];
+        (Array.isArray(saved.rows) ? saved.rows : []).forEach(x => {
+          const i = base.findIndex(q => q.qName === x.q);
+          if (i >= 0) rows.push({ ...base.splice(i, 1)[0], min: Number(x.min) || 0, on: x.on !== false });
+        });
+        const starts = EXAM_SLOTS[subId].starts;
+        return {
+          rows: rows.concat(base),
+          limit: preset.timeLimit,
+          start: starts.some(([m]) => m === saved.start) ? saved.start : starts[0][0]
+        };
+      }
+      function saveClockPlan(subId, plan) {
+        state.settings.clockPlans = {
+          ...(state.settings.clockPlans || {}),
+          [clockPlanKey(subId)]: { start: plan.start, rows: plan.rows.map(q => ({ q: q.qName, min: q.min, on: q.on })) }
+        };
+        saveState();
+      }
+
+      function renderClockTab() {
+        const subs = state.settings.subjects.filter(s => EXAM_SLOTS[s.id])
+          .map(s => ({ s, day: EXAM_SLOTS[s.id].day, start: getClockPlan(s.id).start }))
+          .sort((a, b) => a.day - b.day || a.start - b.start);
+        if (!subs.some(x => x.s.id === clockSubject)) clockSubject = subs.length ? subs[0].s.id : '';
+        const sel = document.getElementById('clock-subject');
+        sel.innerHTML = subs.map(x => `<option value="${escapeHtml(x.s.id)}">${x.day}日目 ${hm(x.start)}　${escapeHtml(x.s.name)}</option>`).join('');
+        sel.value = clockSubject;
+        renderClockSetup();
+        renderClockResult();
+      }
+
+      function renderClockSetup() {
+        const box = document.getElementById('clock-setup');
+        if (!clockSubject) { box.innerHTML = ''; return; }
+        const plan = getClockPlan(clockSubject), starts = EXAM_SLOTS[clockSubject].starts;
+        let t = plan.start;
+        const rows = plan.rows.map((q, i) => {
+          const from = t;
+          if (q.on) t += q.min;
+          return `
+            <div class="flex items-center gap-2 border border-slate-200 rounded-xl p-2 ${q.on ? 'bg-white' : 'bg-slate-100 opacity-60'}">
+              <input type="checkbox" data-action="clock-plan-on" data-idx="${i}" ${q.on ? 'checked' : ''} aria-label="${escapeHtml(q.qName)}を解く" class="w-5 h-5 shrink-0 rounded">
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-extrabold text-navy-900">${escapeHtml(q.qName)}<span class="ml-1.5 text-blue-700">${q.on ? `${hm(from)}〜${hm(t)}` : '解かない'}</span></div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(q.topic)}</div>
+              </div>
+              <input type="number" inputmode="numeric" min="0" max="${plan.limit}" value="${q.min}" ${q.on ? '' : 'disabled'} data-action="clock-plan-min" data-idx="${i}" aria-label="${escapeHtml(q.qName)}の分数" class="sm-compact w-14 text-right font-bold bg-amber-50/50 border border-amber-200 rounded-lg px-1.5 py-1.5">
+              <span class="text-[11px] text-slate-500 shrink-0">分</span>
+              <button type="button" data-action="clock-plan-up" data-idx="${i}" ${i === 0 ? 'disabled' : ''} aria-label="${escapeHtml(q.qName)}を1つ前にする" class="shrink-0 w-9 h-9 rounded-lg bg-slate-100 text-slate-700 font-bold disabled:opacity-30">↑</button>
+            </div>`;
+        }).join('');
+        const end = plan.start + plan.limit, rest = end - t;
+        const picked = plan.rows.filter(q => q.selectable && q.on).length;
+        box.innerHTML = `
+          ${starts.length > 1 ? `
+          <div class="grid grid-cols-2 gap-2">
+            ${[...starts].sort((a, b) => a[0] - b[0]).map(([m, label]) => `<button type="button" data-action="clock-plan-start" data-val="${m}" aria-pressed="${m === plan.start}" class="py-2 px-2 rounded-xl border text-xs font-bold ${m === plan.start ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-600 border-slate-200'}">${hm(m)} 開始<br><span class="text-[10px] font-medium">${label}</span></button>`).join('')}
+          </div>` : ''}
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-bold text-slate-600">大問ごとの区切り（解く順）</span>
+              <button type="button" data-action="clock-plan-reset" class="text-[11px] font-bold text-blue-600">初期値に戻す</button>
+            </div>
+            <div class="space-y-1.5">${rows}</div>
+            <p class="text-xs font-bold mt-2 ${rest < 0 ? 'text-rose-600' : 'text-slate-600'}">${rest < 0 ? `試験時間を${-rest}分超えています` : `見直し ${hm(t)}〜${hm(end)}（${rest}分）`}</p>
+            ${clockSubject === 'math_2bc' && picked !== 3 ? `<p class="text-xs font-bold text-rose-600 mt-1">選択問題は3問です（いま${picked}問）</p>` : ''}
+          </div>
+          <button type="button" data-action="clock-start" ${plan.rows.some(q => q.on) ? '' : 'disabled'} class="w-full bg-blue-600 disabled:bg-slate-300 text-white text-sm font-extrabold py-3.5 rounded-xl shadow-sm">${hm(plan.start)} から試験開始</button>`;
+      }
+
+      function startClock() {
+        const plan = getClockPlan(clockSubject);
+        const sub = state.settings.subjects.find(s => s.id === clockSubject);
+        const first = plan.rows.findIndex(q => q.on);
+        if (!sub || first < 0) return;
+        const now = Date.now();
+        clockSession = {
+          subId: sub.id, subName: sub.name, start: plan.start, limit: plan.limit,
+          rows: plan.rows, t0: now, events: [{ i: first, t: now }], end: null, over: false
+        };
+        saveClockSession();
+        openClock();
+      }
+
+      function openClock() {
+        const c = clockSession;
+        document.getElementById('clock-run-subject').textContent = c.subName;
+        document.getElementById('clock-run-range').textContent = `試験時間 ${hm(c.start)}〜${hm(c.start + c.limit)}`;
+        drawClockFace();
+        renderClockRun();
+        openModal('modal-clock');
+        clearInterval(clockTimer);
+        clockTimer = setInterval(tickClock, 200);
+        keepScreenOn();
+      }
+      function closeClock() {
+        clearInterval(clockTimer);
+        clockTimer = null;
+        closeModal('modal-clock');
+        if (clockWakeLock) { clockWakeLock.release().catch(() => {}); clockWakeLock = null; }
+      }
+      // 画面が自動で消えないようにする（非対応の端末では何もしない）
+      async function keepScreenOn() {
+        try {
+          if (!navigator.wakeLock || (clockWakeLock && !clockWakeLock.released)) return;
+          const lock = await navigator.wakeLock.request('screen');
+          if (clockTimer) clockWakeLock = lock;
+          else lock.release().catch(() => {});
+        } catch (e) { /* 省電力モードなどで断られても時計は動く */ }
+      }
+
+      function isDigitalFace() {
+        try { return localStorage.getItem(CLOCK_FACE_KEY) === 'digital'; } catch (e) { return false; }
+      }
+      function drawClockFace() {
+        const digital = isDigitalFace();
+        document.getElementById('clock-face-btn').textContent = digital ? '針の時計に' : '数字の時計に';
+        const box = document.getElementById('clock-face');
+        if (digital) {
+          box.innerHTML = '<div id="clock-digits" class="bg-white border border-slate-200 rounded-3xl px-6 py-8 font-extrabold text-navy-900 text-center" style="font-size:clamp(3rem,16vmin,8rem);line-height:1;font-variant-numeric:tabular-nums"></div>';
+        } else {
+          let marks = '';
+          for (let i = 0; i < 60; i++) {
+            const big = i % 5 === 0;
+            marks += `<line x1="100" y1="7" x2="100" y2="${big ? 15 : 11}" stroke="#0f172a" stroke-width="${big ? 2.4 : 1}" transform="rotate(${i * 6} 100 100)"/>`;
+          }
+          for (let h = 1; h <= 12; h++) {
+            const a = h * Math.PI / 6;
+            marks += `<text x="${(100 + 73 * Math.sin(a)).toFixed(1)}" y="${(100 - 73 * Math.cos(a)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="17" font-weight="700" fill="#0f172a">${h}</text>`;
+          }
+          box.innerHTML = `
+            <svg viewBox="0 0 200 200" role="img" aria-label="時計" style="width:min(78vw,40vh);max-width:100%;display:block" class="clock-svg">
+              <circle cx="100" cy="100" r="97" fill="#fff" stroke="#0f172a" stroke-width="4"/>
+              ${marks}
+              <line id="hand-h" x1="100" y1="108" x2="100" y2="52" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+              <line id="hand-m" x1="100" y1="110" x2="100" y2="22" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+              <line id="hand-s" x1="100" y1="114" x2="100" y2="18" stroke="#e11d48" stroke-width="1.3" stroke-linecap="round"/>
+              <circle cx="100" cy="100" r="4" fill="#e11d48"/>
+            </svg>`;
+        }
+        tickClock();
+      }
+      function tickClock() {
+        const c = clockSession;
+        if (!c) return;
+        const gone = Math.max(0, Math.floor((Date.now() - c.t0) / 1000));
+        const sec = c.start * 60 + gone;
+        const dg = document.getElementById('clock-digits');
+        if (dg) {
+          const txt = `${hm(sec / 60 % 1440)}:${String(sec % 60).padStart(2, '0')}`;
+          if (dg.textContent !== txt) dg.textContent = txt;
+        } else {
+          const turn = (id, deg) => { const el = document.getElementById(id); if (el) el.setAttribute('transform', `rotate(${deg} 100 100)`); };
+          turn('hand-s', (sec % 60) * 6);
+          turn('hand-m', (sec % 3600) / 10);
+          turn('hand-h', (sec % 43200) / 120);
+        }
+        const over = document.getElementById('clock-over');
+        over.classList.toggle('hidden', gone < c.limit * 60);
+        over.textContent = `試験終了の時刻（${hm(c.start + c.limit)}）です`;
+      }
+
+      function clockNextIndex() {
+        const c = clockSession, seen = new Set(c.events.map(e => e.i));
+        const next = c.rows.findIndex((q, i) => q.on && !seen.has(i));
+        return next >= 0 ? next : REVIEW;
+      }
+      function renderClockRun() {
+        const c = clockSession, cur = c.events[c.events.length - 1].i;
+        const seen = new Set(c.events.map(e => e.i));
+        const next = clockNextIndex();
+        document.getElementById('clock-current').textContent = cur === REVIEW ? '見直し' : `${c.rows[cur].qName}　${c.rows[cur].topic}`;
+        document.getElementById('clock-undo-btn').disabled = c.events.length < 2;
+        const nb = document.getElementById('clock-next-btn');
+        nb.textContent = next === REVIEW ? '見直しへ' : `${c.rows[next].qName} へ進む`;
+        nb.classList.toggle('hidden', cur === REVIEW && next === REVIEW);
+        let t = c.start;
+        const row = (i, name, topic, until) => `
+          <button type="button" data-action="clock-goto" data-idx="${i}" ${i === cur ? 'aria-current="true"' : ''} class="w-full flex items-center justify-between gap-2 text-left rounded-xl border px-3 py-2.5 ${i === cur ? 'bg-blue-50 border-blue-500' : 'bg-white border-slate-200'}">
+            <span class="min-w-0"><span class="block text-xs font-extrabold text-navy-900">${escapeHtml(name)}${i !== cur && seen.has(i) ? '<span class="ml-1.5 font-bold text-emerald-600">✓</span>' : ''}</span><span class="block text-[11px] text-slate-500 truncate">${escapeHtml(topic)}</span></span>
+            <span class="text-base font-extrabold text-navy-900 shrink-0">${until}</span>
+          </button>`;
+        document.getElementById('clock-rows').innerHTML = c.rows.map((q, i) => {
+          if (!q.on) return '';
+          t += q.min;
+          return row(i, q.qName, q.topic, `〜${hm(t)}`);
+        }).join('') + row(REVIEW, '見直し', '', `〜${hm(c.start + c.limit)}`);
+      }
+      function clockGoto(i) {
+        const c = clockSession;
+        if (!c || c.end || c.events[c.events.length - 1].i === i) return;
+        c.events.push({ i, t: Date.now() });
+        saveClockSession();
+        renderClockRun();
+      }
+      function finishClock() {
+        clockSession.end = Date.now();
+        clockSession.over = false;
+        saveClockSession();
+        closeClock();
+        clockSubject = clockSession.subId;
+        switchTab('clock');
+        window.scrollTo(0, 0);
+      }
+
+      // 大問ごとの分数。四捨五入しても合計がずれないように端数を配る
+      function getClockMinutes(c) {
+        const cap = c.t0 + c.limit * 60000;
+        const stop = c.over ? c.end : Math.min(c.end, cap);
+        const ms = new Map();
+        c.events.forEach((e, n) => {
+          const to = Math.min(n + 1 < c.events.length ? c.events[n + 1].t : c.end, stop);
+          if (to > e.t) ms.set(e.i, (ms.get(e.i) || 0) + to - e.t);
+        });
+        const list = [...ms].map(([i, v]) => ({ i, v, m: Math.floor(v / 60000) }));
+        let left = Math.round(list.reduce((s, x) => s + x.v, 0) / 60000) - list.reduce((s, x) => s + x.m, 0);
+        [...list].sort((a, b) => (b.v % 60000) - (a.v % 60000)).forEach(x => { if (left > 0) { x.m++; left--; } });
+        // 手をつけた大問が0分（＝未着手）にならないようにする
+        list.forEach(x => { if (x.i !== REVIEW && x.m === 0 && x.v >= 20000) x.m = 1; });
+        return { minutes: new Map(list.map(x => [x.i, x.m])), total: list.reduce((s, x) => s + x.m, 0), isOver: c.end > cap + 30000 };
+      }
+
+      function renderClockResult() {
+        const box = document.getElementById('clock-result'), c = clockSession;
+        if (!c || !c.end) { box.innerHTML = ''; return; }
+        const { minutes, total, isOver } = getClockMinutes(c);
+        const line = (name, plan, act) => {
+          const d = act === null ? null : act - plan;
+          return `<div class="flex items-center gap-2 text-xs py-1.5 border-b border-slate-100">
+            <span class="flex-1 min-w-0 font-bold text-navy-900">${escapeHtml(name)}</span>
+            <span class="w-14 text-right text-slate-500">${plan}分</span>
+            <span class="w-14 text-right font-extrabold text-navy-900">${act === null ? '未着手' : `${act}分`}</span>
+            <span class="w-10 text-right font-bold ${d > 0 ? 'text-rose-600' : 'text-emerald-600'}">${d === null ? '' : formatDiff(d)}</span>
+          </div>`;
+        };
+        const planned = c.rows.reduce((s, q) => s + (q.on ? q.min : 0), 0);
+        const recs = [...state.records].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        const overBtn = (val, label) => `<button type="button" data-action="clock-over-mode" data-val="${val}" aria-pressed="${c.over === (val === '1')}" class="py-2 px-2 rounded-xl border text-xs font-bold ${c.over === (val === '1') ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-600 border-slate-200'}">${label}</button>`;
+        box.innerHTML = `
+          <div class="bg-white rounded-2xl p-4 border-2 border-blue-300 shadow-sm space-y-3">
+            <h2 class="text-sm font-extrabold text-navy-900">${escapeHtml(c.subName)}の結果（合計${total}分）</h2>
+            ${isOver ? `<div class="space-y-1.5"><p class="text-xs text-slate-600">試験終了の時刻を過ぎて終えました。</p><div class="grid grid-cols-2 gap-2">${overBtn('0', '試験時間内だけ')}${overBtn('1', '延長も含める')}</div></div>` : ''}
+            <div>
+              <div class="flex gap-2 text-[11px] font-bold text-slate-500"><span class="flex-1">大問</span><span class="w-14 text-right">区切り</span><span class="w-14 text-right">実際</span><span class="w-10 text-right">差</span></div>
+              ${c.rows.map((q, i) => q.on ? line(q.qName, q.min, minutes.has(i) ? minutes.get(i) : null) : '').join('')}
+              ${line('見直し', Math.max(0, c.limit - planned), minutes.get(REVIEW) || 0)}
+            </div>
+            <div>
+              <label for="clock-target" class="block text-[11px] font-bold text-slate-600 mb-1">大問ごとの時間を入れる記録</label>
+              <select id="clock-target" class="sm-compact w-full bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-2 font-bold text-navy-900">
+                <option value="">新しい記録を作る</option>
+                ${recs.map(x => `<option value="${escapeHtml(x.id)}">${escapeHtml(`${x.date} ${x.material}`)}</option>`).join('')}
+              </select>
+            </div>
+            <button type="button" data-action="clock-apply" class="w-full bg-blue-600 text-white text-sm font-extrabold py-3 rounded-xl">記録画面に入れる</button>
+            <button type="button" data-action="clock-discard" class="w-full text-xs font-bold text-slate-600 bg-slate-100 py-2.5 rounded-xl">この結果を消す</button>
+          </div>`;
+      }
+
+      // 記録画面を開き、大問ごとの「分」を入れる。保存するまで時計の結果は残す
+      function applyClockResult(recId) {
+        const c = clockSession, { minutes } = getClockMinutes(c);
+        openRecordModal(recId || null);
+        if (!recId) {
+          const d = new Date(c.t0), z = n => String(n).padStart(2, '0');
+          document.getElementById('rec-date').value = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+        }
+        const order = getPresetForSubject(c.subId).questions.map(q => q.qName);
+        const mine = c.rows.map((q, i) => ({
+          qName: q.qName, topic: q.topic, score: '', max: q.max,
+          time: q.on ? (minutes.get(i) || 0) : '', targetTime: q.min || q.targetTime, excluded: !q.on
+        })).sort((a, b) => order.indexOf(a.qName) - order.indexOf(b.qName));
+        const draft = formDetailsDraft[c.subId] || [];
+        if (!draft.some(q => hasValue(q.score) || hasValue(q.time))) {
+          formDetailsDraft[c.subId] = mine;
+        } else {
+          mine.filter(m => !m.excluded).forEach(m => {
+            const q = draft.find(x => x.qName === m.qName && !x.excluded) || draft.find(x => x.qName === m.qName);
+            // 得点があるのに時計で触れていない大問は、0分にせず元の時間のままにする
+            const keep = q && m.time === 0 && Number(q.score || 0) > 0;
+            if (q) Object.assign(q, { time: keep ? q.time : m.time, targetTime: m.targetTime, excluded: false });
+            else draft.push(m);
+          });
+        }
+        renderQuestionRows(c.subId);
+        syncSubjectFromDetails(c.subId, true);
+        document.getElementById(`acc-body-${c.subId}`).classList.remove('hidden');
+        document.getElementById(`acc-arrow-${c.subId}`).textContent = '▴';
+        document.getElementById(`sub-card-${c.subId}`).scrollIntoView({ block: 'start' });
+        clockApplying = true;
+        showToast('時間を入れました。確認して保存してください');
+      }
+
       // ==================== 全体再描画 ====================
       function renderAll() {
         renderHeader();
         if (currentTab === 'sheet') renderSheetTab();
         if (currentTab === 'analysis') renderAnalysisTab();
+        if (currentTab === 'clock') renderClockTab();
         if (currentTab === 'plan') renderPlanTab();
         if (currentTab === 'settings') renderSettingsTab();
         safeCreateIcons();
@@ -3086,6 +3492,70 @@
             renderMemoSubTab();
             showToast('非表示のメモを再表示しました');
             break;
+          case 'clock-plan-start':
+          case 'clock-plan-up': {
+            const plan = getClockPlan(clockSubject), i = Number(el.dataset.idx);
+            if (action === 'clock-plan-start') plan.start = Number(el.dataset.val);
+            else plan.rows.splice(i - 1, 0, plan.rows.splice(i, 1)[0]);
+            saveClockPlan(clockSubject, plan);
+            renderClockTab();
+            break;
+          }
+          case 'clock-plan-reset': {
+            const plans = { ...(state.settings.clockPlans || {}) };
+            delete plans[clockPlanKey(clockSubject)];
+            state.settings.clockPlans = plans;
+            saveState();
+            renderClockTab();
+            break;
+          }
+          case 'clock-start':
+            if (clockSession) showConfirm('前の結果を消して開始', `まだ記録していない${clockSession.subName}の結果があります。消して新しく始めますか？`, startClock);
+            else startClock();
+            break;
+          case 'clock-next':
+            clockGoto(clockNextIndex());
+            break;
+          case 'clock-goto':
+            clockGoto(Number(el.dataset.idx));
+            break;
+          case 'clock-undo':
+            if (clockSession.events.length > 1) {
+              clockSession.events.pop();
+              saveClockSession();
+              renderClockRun();
+            }
+            break;
+          case 'clock-toggle-face':
+            try { localStorage.setItem(CLOCK_FACE_KEY, isDigitalFace() ? 'analog' : 'digital'); } catch (e) { /* 表示の好みだけなので続行 */ }
+            drawClockFace();
+            break;
+          case 'clock-finish':
+            showConfirm('試験を終える', '時計を止めて、大問ごとの時間を表示します。', finishClock);
+            break;
+          case 'clock-over-mode':
+            clockSession.over = el.dataset.val === '1';
+            saveClockSession();
+            renderClockResult();
+            break;
+          case 'clock-apply': {
+            const recId = document.getElementById('clock-target').value;
+            const rec = state.records.find(x => x.id === recId);
+            const rows = rec && rec.details && rec.details[clockSession.subId];
+            if (Array.isArray(rows) && rows.some(q => !q.excluded && hasValue(q.time))) {
+              showConfirm('時間を入れ替える', `この記録には${clockSession.subName}の時間がすでにあります。時計で計った時間に入れ替えますか？`, () => applyClockResult(recId));
+            } else {
+              applyClockResult(recId);
+            }
+            break;
+          }
+          case 'clock-discard':
+            showConfirm('結果を消す', '時計で計った時間を消します。よろしいですか？', () => {
+              clockSession = null;
+              saveClockSession();
+              renderClockResult();
+            });
+            break;
           case 'copy-time-plan-prompt': {
             const txt = buildTimePlanPrompt(document.getElementById('time-plan-subject').value || 'all');
             if (txt) copyTextToClipboard(txt, '時間配分プロンプトをコピーしました');
@@ -3199,6 +3669,19 @@
           case 'change-trend-filter':
             renderTrendSubTab();
             break;
+          case 'clock-subject':
+            clockSubject = el.value;
+            renderClockSetup();
+            break;
+          case 'clock-plan-on':
+          case 'clock-plan-min': {
+            const plan = getClockPlan(clockSubject), q = plan.rows[Number(el.dataset.idx)];
+            if (action === 'clock-plan-on') q.on = el.checked;
+            else q.min = Math.min(plan.limit, Math.max(0, Math.round(Number(el.value) || 0)));
+            saveClockPlan(clockSubject, plan);
+            renderClockTab();
+            break;
+          }
           case 'change-topic-filter':
             renderTopicSubTab();
             break;
@@ -3318,8 +3801,14 @@
         }
       });
 
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && clockTimer) { tickClock(); keepScreenOn(); }
+      });
+
       window.addEventListener('DOMContentLoaded', () => {
         renderAll();
+        // 計測中にアプリが閉じても、開き直せば続きから動く
+        if (clockSession && !clockSession.end) openClock();
       });
     })();
   </script>
